@@ -340,7 +340,7 @@ function tag(g){ return '<span class="tag g-' + g + '">' + (g === "확인불가"
 function renderResult(){
   const c = cur;
   let h = '<h1>분석 결과</h1><div class="grade g-' + c.grade + '"><b>' + c.grade + '</b><span class="u">' + esc(c.url) + '</span>'
-        + '<span class="s">위험 점수 ' + c.total + '점 / 100' + (c.ai ? ' · AI 모델 점수 적용' : '') + '</span>'
+        + '<span class="s">위험 점수 ' + c.total + '점 / 100' + (c.ai ? ' · AI 점수 적용' : '') + '</span>'
         + (c.sum > 100 ? '<span class="u">신호 점수를 모두 더하면 ' + c.sum + '점이라 최대 100점으로 표시해요</span>' : '') + '</div>';
   h += '<h2>항목별 등급</h2><ul class="items">' + c.items.map(i => '<li>' + i.name + tag(i.grade) + '</li>').join("") + '</ul>';
   h += '<h2>주요 위험 요소</h2><div class="box">';
@@ -434,8 +434,8 @@ $("url").addEventListener("keydown", e => { if(e.key === "Enter") start() });
 $("chips").innerHTML = SAMPLES.map(s => '<button class="chip" data-u="' + esc(s) + '">' + esc(s) + '</button>').join("");
 $("chips").onclick = e => { const u = e.target.getAttribute("data-u"); if(u){ $("url").value = u; start() } };
 $("note").textContent = modelOn()
-  ? "신호별 점수는 KISA 피싱 주소로 학습한 AI 모델(로지스틱 회귀)의 가중치를 스코어카드 방식으로 환산한 값이고(가장 강한 신호 = 20점, 학습 데이터에 거의 없던 신호는 기본 점수), 점수를 모두 더해 등급을 정합니다. 등급은 0~9점 안전 / 10~29점 주의 / 30점 이상 위험 기준으로 정합니다."
-  : "AI 모델을 연결하기 전이라 기본 점수로 계산합니다. 등급은 0~9점 안전 / 10~29점 주의 / 30점 이상 위험 기준으로 정합니다.";
+  ? "신호별 점수는 실제 피싱 주소로 학습한 AI가 정하고, 점수를 모두 더해 등급을 정해요. 0~9점 안전, 10~29점 주의, 30점 이상 위험이에요."
+  : "신호별 점수를 모두 더해 등급을 정해요. 0~9점 안전, 10~29점 주의, 30점 이상 위험이에요.";
 history.replaceState({v:"home"}, "", location.pathname + location.search);
 </script>
 </body>
