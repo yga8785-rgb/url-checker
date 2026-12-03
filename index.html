@@ -208,26 +208,22 @@ function extract(raw){
 }
 
 /* ---------- 2. 점수 계산 ---------- */
-function aiProb(x){
-  let z = MODEL.intercept;
-  FEATURES.forEach((f, i) => { const w = MODEL.weights[i]; if(w != null) z += w * x[i] });
-  return 100 / (1 + Math.exp(-z));
+// 스코어카드 방식: AI가 학습한 가중치를 점수로 환산한다.
+// 가장 강한 신호를 20점(기본 점수 중 가장 큰 값)에 맞추고, 나머지는 가중치 비율대로 나눈다.
+const MAX_POINT = 20;
+function aiPoint(i){
+  const ws = MODEL.weights.filter(w => w != null && w > 0);
+  const wmax = Math.max(...ws);
+  return Math.round(MODEL.weights[i] / wmax * MAX_POINT);
 }
 function scoreUrl(f){
-  const sigs = [];
-  if(modelOn()){
-    const full = aiProb(f.x);
-    FEATURES.forEach((ft, i) => {
-      if(!f.x[i]) return;
-      if(MODEL.weights[i] == null){ sigs.push({k:ft.k, item:ft.item, pt:ft.rule, src:"기본"}); return }
-      // AI가 정한 신호 점수 = 모델이 계산한 위험도(0~100)가 이 신호 하나로 얼마나 올라가는지 (신호마다 항상 같은 값)
-      const only = FEATURES.map((_, j) => j === i ? 1 : 0), none = FEATURES.map(() => 0);
-      sigs.push({k:ft.k, item:ft.item, pt:Math.round(aiProb(only) - aiProb(none)), src:"AI"});
-    });
-    return {sigs, ai:full};
-  }
-  FEATURES.forEach((ft, i) => { if(f.x[i]) sigs.push({k:ft.k, item:ft.item, pt:ft.rule, src:"기본"}) });
-  return {sigs, ai:null};
+  const sigs = [], on = modelOn();
+  FEATURES.forEach((ft, i) => {
+    if(!f.x[i]) return;
+    if(on && MODEL.weights[i] != null && MODEL.weights[i] > 0) sigs.push({k:ft.k, item:ft.item, pt:aiPoint(i), src:"AI"});
+    else sigs.push({k:ft.k, item:ft.item, pt:ft.rule, src:"기본"});
+  });
+  return {sigs, ai:on ? true : null};
 }
 
 /* ---------- 3. 서버 검사 결과 해석 ---------- */
@@ -431,7 +427,7 @@ $("url").addEventListener("keydown", e => { if(e.key === "Enter") start() });
 $("chips").innerHTML = SAMPLES.map(s => '<button class="chip" data-u="' + esc(s) + '">' + esc(s) + '</button>').join("");
 $("chips").onclick = e => { const u = e.target.getAttribute("data-u"); if(u){ $("url").value = u; start() } };
 $("note").textContent = modelOn()
-  ? "신호별 점수는 KISA 피싱 주소로 학습한 AI 모델(로지스틱 회귀)이 정하고(학습 데이터에 거의 없던 신호는 기본 점수), 점수를 모두 더해 등급을 정합니다. 등급은 0~9점 안전 / 10~29점 주의 / 30점 이상 위험 기준으로 정합니다."
+  ? "신호별 점수는 KISA 피싱 주소로 학습한 AI 모델(로지스틱 회귀)의 가중치를 스코어카드 방식으로 환산한 값이고(가장 강한 신호 = 20점, 학습 데이터에 거의 없던 신호는 기본 점수), 점수를 모두 더해 등급을 정합니다. 등급은 0~9점 안전 / 10~29점 주의 / 30점 이상 위험 기준으로 정합니다."
   : "AI 모델을 연결하기 전이라 기본 점수로 계산합니다. 등급은 0~9점 안전 / 10~29점 주의 / 30점 이상 위험 기준으로 정합니다.";
 history.replaceState({v:"home"}, "", location.pathname + location.search);
 </script>
