@@ -98,7 +98,14 @@ const MODEL = {"intercept": -3.0073, "weights": [null, null, null, null, null, 8
    설정 2. Firebase (콘솔 > 프로젝트 설정 > 웹 앱의 firebaseConfig를 붙여넣기)
    - null이면 검사 기록을 저장하지 않는다.
    ========================================================= */
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD60kcugOcVF8HVKlMkDgyE8cJW18yvqfg",
+  authDomain: "url-checker-64477.firebaseapp.com",
+  projectId: "url-checker-64477",
+  storageBucket: "url-checker-64477.firebasestorage.app",
+  messagingSenderId: "604527028985",
+  appId: "1:604527028985:web:50543b75a647f9dd1d1028"
+};
 
 /* ---------- 규칙 ---------- */
 // AI 모델의 입력 특징 8개 (순서 바꾸지 말 것: Colab 노트북과 같아야 함)
@@ -405,7 +412,7 @@ function renderDetail(){
 async function save(c){
   if(!FIREBASE_CONFIG) return;
   try{
-    const V = "https://www.gstatic.com/firebasejs/10.12.0/";
+    const V = "https://www.gstatic.com/firebasejs/13.4.0/";
     const appMod = await import(V + "firebase-app.js"), fs = await import(V + "firebase-firestore.js");
     const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(FIREBASE_CONFIG);
     const db = fs.getFirestore(app);
