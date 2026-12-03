@@ -92,7 +92,7 @@ dl{margin:0}dt{font-weight:700;font-size:14px;margin-top:10px}dd{margin:2px 0 0;
    - badtld(의심 끝부분 목록), shorteners(단축 URL 목록)도 노트북이 데이터에서 골라 함께 넣어준다.
    예) const MODEL = {"intercept": -2.7, "weights": [null, 3.6, 4.0, 1.2, 1.2, 3.2, 2.0, 2.5], "badtld": ["xyz", ...], "shorteners": ["bit.ly", ...]};
    ========================================================= */
-const MODEL = null;
+const MODEL = {"intercept": -3.0073, "weights": [null, null, null, null, null, 8.093, null, 8.5407], "badtld": ["xyz", "top", "click", "icu", "shop", "site", "live", "vip", "beauty", "black", "miami", "wtf", "show", "uno", "pro", "hair", "buzz", "gg", "best", "link", "pics", "golf", "autos", "life", "skin", "pw", "yachts"], "shorteners": ["bit.ly", "han.gl", "c11.kr", "me2.do", "vo.la", "url.kr", "nuly.do", "buly.kr", "zrr.kr", "t.ly", "tinyurl.com", "goo.gl", "is.gd", "cutt.ly", "rb.gy", "ow.ly", "shorturl.at"]};
 
 /* =========================================================
    설정 2. Firebase (콘솔 > 프로젝트 설정 > 웹 앱의 firebaseConfig를 붙여넣기)
@@ -433,7 +433,7 @@ $("url").addEventListener("keydown", e => { if(e.key === "Enter") start() });
 $("chips").innerHTML = SAMPLES.map(s => '<button class="chip" data-u="' + esc(s) + '">' + esc(s) + '</button>').join("");
 $("chips").onclick = e => { const u = e.target.getAttribute("data-u"); if(u){ $("url").value = u; start() } };
 $("note").textContent = modelOn()
-  ? "위험 점수는 실제 피싱 주소로 학습한 AI 모델(로지스틱 회귀)이 계산하고, 등급은 0~9점 안전 / 10~29점 주의 / 30점 이상 위험 기준으로 정합니다."
+  ? "위험 점수는 KISA 피싱 주소로 학습한 AI 모델(로지스틱 회귀)이 계산하고(학습 데이터에 거의 없던 신호는 기본 점수), 등급은 0~9점 안전 / 10~29점 주의 / 30점 이상 위험 기준으로 정합니다."
   : "AI 모델을 연결하기 전이라 기본 점수로 계산합니다. 등급은 0~9점 안전 / 10~29점 주의 / 30점 이상 위험 기준으로 정합니다.";
 history.replaceState({v:"home"}, "", location.pathname + location.search);
 </script>
