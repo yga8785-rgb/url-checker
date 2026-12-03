@@ -89,7 +89,8 @@ dl{margin:0}dt{font-weight:700;font-size:14px;margin-top:10px}dd{margin:2px 0 0;
    설정 1. AI 모델 (Colab 노트북 마지막 칸의 출력을 그대로 붙여넣기)
    - null이면 기본 점수(+10, +20)로 계산한다.
    - weights 순서는 FEATURES 순서와 같다. 값이 null인 특징은 기본 점수로 더한다.
-   예) const MODEL = {"intercept": -2.7, "weights": [1.95, 3.65, 4.0, 1.24, 1.24, 3.25, 2.02]};
+   - badtld(의심 끝부분 목록), shorteners(단축 URL 목록)도 노트북이 데이터에서 골라 함께 넣어준다.
+   예) const MODEL = {"intercept": -2.7, "weights": [null, 3.6, 4.0, 1.2, 1.2, 3.2, 2.0, 2.5], "badtld": ["xyz", ...], "shorteners": ["bit.ly", ...]};
    ========================================================= */
 const MODEL = null;
 
@@ -100,7 +101,7 @@ const MODEL = null;
 const FIREBASE_CONFIG = null;
 
 /* ---------- 규칙 ---------- */
-// AI 모델의 입력 특징 7개 (순서 바꾸지 말 것: Colab 노트북과 같아야 함)
+// AI 모델의 입력 특징 8개 (순서 바꾸지 말 것: Colab 노트북과 같아야 함)
 const FEATURES = [
   {k:"http",    name:"HTTPS 미사용",        item:"tls", rule:10},
   {k:"ip",      name:"IP 주소 직접 사용",    item:"url", rule:20},
@@ -108,7 +109,8 @@ const FEATURES = [
   {k:"special", name:"특수문자 사용",        item:"url", rule:10},
   {k:"sub",     name:"서브도메인 과다",      item:"url", rule:10},
   {k:"tld",     name:"의심 주소 끝부분",     item:"url", rule:10},
-  {k:"fake",    name:"유명 사이트 흉내",     item:"fake", rule:20}
+  {k:"fake",    name:"유명 사이트 흉내",     item:"fake", rule:20},
+  {k:"short",   name:"단축 URL 사용",        item:"url", rule:10}
 ];
 // 서버에서 확인하는 신호 6개 (고정 점수)
 const SERVER_SIGNALS = {
@@ -129,7 +131,11 @@ const BRANDS = [
   {kw:"kbstar",  name:"KB국민은행", official:["kbstar.com"]},
   {kw:"hometax", name:"홈택스",     official:["hometax.go.kr"]}
 ];
-const BADTLD = ["xyz","top","click","icu","shop","site","live","vip"];
+// 기본 목록 (MODEL에 badtld, shorteners가 있으면 그 목록을 씀)
+const BADTLD = ["xyz","top","click","icu","shop","site","live","vip","beauty","black","miami","wtf","show","uno"];
+const SHORTENERS = ["bit.ly","han.gl","c11.kr","me2.do","vo.la","url.kr","nuly.do","buly.kr","zrr.kr","t.ly","tinyurl.com","goo.gl","is.gd","cutt.ly","rb.gy","ow.ly","shorturl.at"];
+const tldList = () => (MODEL && Array.isArray(MODEL.badtld)) ? MODEL.badtld : BADTLD;
+const shortList = () => (MODEL && Array.isArray(MODEL.shorteners)) ? MODEL.shorteners : SHORTENERS;
 const SAMPLES = ["https://naver-login.xyz/event","http://192.168.0.1/login","https://www.naver.com"];
 const TIPS = {
   위험:["링크를 누르지 마세요","이미 눌렀다면 아이디와 비밀번호를 입력하지 마세요","입력했다면 바로 비밀번호를 바꾸세요"],
@@ -144,6 +150,7 @@ const EXPL = {
   special:["주소에 이상한 특수문자가 있는지 확인했어요","@, %, $ 같은 특수문자가 들어 있어요","@ 앞부분은 무시되기 때문에, 유명 사이트처럼 보이게 속이는 데 쓰여요"],
   sub:["서브도메인 개수를 확인했어요","서브도메인이 3개 이상이에요","점이 많은 주소는 진짜 도메인을 눈에 띄지 않게 숨기려는 수법일 수 있어요"],
   tld:["주소 끝부분(.xyz 등)을 확인했어요","피싱에 자주 쓰이는 주소 끝부분이에요","값이 싸서 가짜 사이트에 많이 쓰이는 끝부분이에요. 이것만으로 위험하다고 단정할 수는 없어요"],
+  short:["주소가 단축 URL인지 확인했어요","bit.ly, han.gl 같은 단축 주소를 써요","단축 주소는 실제로 어느 사이트로 가는지 숨겨요. 스미싱 문자에서 아주 많이 쓰여요. 실제 도착 주소는 리다이렉트 항목에서 확인할 수 있어요"],
   fake:["유명 사이트 이름을 흉내 냈는지 확인했어요","{brand}를 흉내 낸 주소로 보여요","진짜 주소는 따로 있는데 이름만 비슷하게 넣은 주소예요. 로그인하면 계정 정보를 뺏길 수 있어요"],
   dns:["주소가 실제로 어느 서버에 연결되는지 확인했어요","연결된 서버를 찾을 수 없어요","이미 차단됐거나 잠깐 쓰고 버리는 가짜 주소일 수 있어요"],
   nocert:["보안 인증서가 있는지 확인했어요","믿을 수 있는 인증서가 없어요","정상적인 사이트는 공인된 인증서로 신원을 증명해요"],
@@ -194,7 +201,8 @@ function extract(raw){
   if(!ip) for(const b of BRANDS){
     if(host.includes(b.kw) && !b.official.some(o => host === o || host.endsWith("." + o))){ brand = b.name; break }
   }
-  const flags = {http:!https, ip, long:raw.length > 75, special:special > 0, sub:subs >= 3, tld:!ip && BADTLD.includes(tld), fake:!!brand};
+  const short = !ip && shortList().some(s => host === s || host.endsWith("." + s));
+  const flags = {http:!https, ip, long:raw.length > 75, special:special > 0, sub:subs >= 3, tld:!ip && tldList().includes(tld), fake:!!brand, short};
   return {url:raw, host, https, brand, tld, x:FEATURES.map(f => flags[f.k] ? 1 : 0),
           detail:{len:raw.length, special, ip, subs}};
 }
@@ -212,8 +220,9 @@ function scoreUrl(f){
     FEATURES.forEach((ft, i) => {
       if(!f.x[i]) return;
       if(MODEL.weights[i] == null){ sigs.push({k:ft.k, item:ft.item, pt:ft.rule, src:"기본"}); return }
-      const off = f.x.slice(); off[i] = 0;
-      sigs.push({k:ft.k, item:ft.item, pt:Math.round(full - aiProb(off)), src:"AI"});
+      // 신호별 점수 = 이 신호 하나만 있을 때 AI 점수 - 신호가 하나도 없을 때 AI 점수 (주소와 상관없이 신호마다 일정)
+      const only = FEATURES.map((_, j) => j === i ? 1 : 0), none = FEATURES.map(() => 0);
+      sigs.push({k:ft.k, item:ft.item, pt:Math.round(aiProb(only) - aiProb(none)), src:"AI"});
     });
     return {sigs, ai:full};
   }
