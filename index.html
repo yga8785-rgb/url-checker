@@ -220,7 +220,7 @@ function scoreUrl(f){
     FEATURES.forEach((ft, i) => {
       if(!f.x[i]) return;
       if(MODEL.weights[i] == null){ sigs.push({k:ft.k, item:ft.item, pt:ft.rule, src:"기본"}); return }
-      // 신호별 점수 = 이 신호 하나만 있을 때 AI 점수 - 신호가 하나도 없을 때 AI 점수 (주소와 상관없이 신호마다 일정)
+      // AI가 정한 신호 점수 = 모델이 계산한 위험도(0~100)가 이 신호 하나로 얼마나 올라가는지 (신호마다 항상 같은 값)
       const only = FEATURES.map((_, j) => j === i ? 1 : 0), none = FEATURES.map(() => 0);
       sigs.push({k:ft.k, item:ft.item, pt:Math.round(aiProb(only) - aiProb(none)), src:"AI"});
     });
@@ -266,12 +266,9 @@ function analyze(raw, server){
   const f = extract(raw);
   const u = scoreUrl(f), sv = readServer(f, server);
   const sigs = u.sigs.concat(sv.sigs);
-  let total;
-  if(u.ai != null){
-    const extra = sigs.filter(s => s.src !== "AI").reduce((a, s) => a + s.pt, 0);
-    total = Math.round(u.ai) + extra;
-  } else total = sigs.reduce((a, s) => a + s.pt, 0);
-  total = Math.min(100, Math.max(0, total));
+  // 합계 = 화면에 보이는 신호 점수를 모두 더한 값 (100점을 넘으면 100점)
+  const sum = sigs.reduce((a, s) => a + s.pt, 0);
+  const total = Math.min(100, Math.max(0, sum));
   const items = ITEMS.map(it => {
     const ok = it.id === "url" ? true : sv.st[it.id].ok;
     const mine = sigs.filter(s => s.item === it.id);
@@ -279,7 +276,7 @@ function analyze(raw, server){
     return {id:it.id, name:it.name, ok, why:ok ? null : sv.st[it.id].why, grade:ok ? gradeOf(p) : "확인불가", sigs:mine};
   });
   const grade = gradeOf(total);
-  return {url:raw, f, server, sigs, total, ai:u.ai != null, grade, items, tips:TIPS[grade]};
+  return {url:raw, f, server, sigs, sum, total, ai:u.ai != null, grade, items, tips:TIPS[grade]};
 }
 
 function sigName(c, s){
@@ -340,7 +337,8 @@ function tag(g){ return '<span class="tag g-' + g + '">' + (g === "확인불가"
 function renderResult(){
   const c = cur;
   let h = '<h1>분석 결과</h1><div class="grade g-' + c.grade + '"><b>' + c.grade + '</b><span class="u">' + esc(c.url) + '</span>'
-        + '<span class="s">위험 점수 ' + c.total + '점 / 100' + (c.ai ? ' · AI 모델 계산' : '') + '</span></div>';
+        + '<span class="s">위험 점수 ' + c.total + '점 / 100' + (c.ai ? ' · AI 모델 점수 적용' : '') + '</span>'
+        + (c.sum > 100 ? '<span class="u">신호 점수를 모두 더하면 ' + c.sum + '점이라 최대 100점으로 표시해요</span>' : '') + '</div>';
   h += '<h2>항목별 등급</h2><ul class="items">' + c.items.map(i => '<li>' + i.name + tag(i.grade) + '</li>').join("") + '</ul>';
   h += '<h2>주요 위험 요소</h2><div class="box">';
   h += c.sigs.length ? '<ul>' + c.sigs.map(s => '<li><span class="sig"><span>' + esc(sigName(c, s)) + '</span><span class="pts">' + ptText(s) + '</span></span></li>').join("") + '</ul>'
@@ -433,7 +431,7 @@ $("url").addEventListener("keydown", e => { if(e.key === "Enter") start() });
 $("chips").innerHTML = SAMPLES.map(s => '<button class="chip" data-u="' + esc(s) + '">' + esc(s) + '</button>').join("");
 $("chips").onclick = e => { const u = e.target.getAttribute("data-u"); if(u){ $("url").value = u; start() } };
 $("note").textContent = modelOn()
-  ? "위험 점수는 KISA 피싱 주소로 학습한 AI 모델(로지스틱 회귀)이 계산하고(학습 데이터에 거의 없던 신호는 기본 점수), 등급은 0~9점 안전 / 10~29점 주의 / 30점 이상 위험 기준으로 정합니다."
+  ? "신호별 점수는 KISA 피싱 주소로 학습한 AI 모델(로지스틱 회귀)이 정하고(학습 데이터에 거의 없던 신호는 기본 점수), 점수를 모두 더해 등급을 정합니다. 등급은 0~9점 안전 / 10~29점 주의 / 30점 이상 위험 기준으로 정합니다."
   : "AI 모델을 연결하기 전이라 기본 점수로 계산합니다. 등급은 0~9점 안전 / 10~29점 주의 / 30점 이상 위험 기준으로 정합니다.";
 history.replaceState({v:"home"}, "", location.pathname + location.search);
 </script>
